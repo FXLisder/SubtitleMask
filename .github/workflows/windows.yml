@@ -1,0 +1,60 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install --only-binary=:all: -r requirements-build.txt
+      - run: python scripts/build.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            dist/SubtitleMask.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.repository == 'FXLisder/SubtitleMask' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 5
+    steps:
+      - name: Publish the tested Windows binary once per version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          file() { gh api "repos/$repo/contents/$1?ref=$GITHUB_SHA" --jq .content | base64 -d; }
+          version=$(file subtitle_mask/__init__.py | awk -F'"' '/^__version__ = / {print $2}')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh run download "$GITHUB_RUN_ID" -R "$repo" -n windows-x64
+          sha256sum --check SHA256SUMS.txt
+          file docs/release.md > notes.md
+          if gh release view "v$version" -R "$repo" >/dev/null 2>&1; then
+            echo "This version already exists. Keeping the published files."
+            exit 0
+          fi
+          gh release create "v$version" SubtitleMask.exe SHA256SUMS.txt -R "$repo" \
+            --target "$GITHUB_SHA" --title "SubtitleMask v$version · Windows x64" --notes-file notes.md

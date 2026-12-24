@@ -1,0 +1,7 @@
+**Windows 10 / 11 x64** · [下载 SubtitleMask.exe](https://github.com/FXLisder/SubtitleMask/releases/latest/download/SubtitleMask.exe)
+
+双击运行，拖动两个黑条盖住字幕，按住右键查看单行。按 **Alt + L** 锁定，鼠标即可穿透。全屏播放时按 **Alt + C** 回退并显示字幕 3 秒。窗口播放请先按 **Alt + P** 绑定播放器。
+
+Download **SubtitleMask.exe** below and double-click it. Drag the bars over your captions. Hold the right mouse button to reveal one line. Use **Alt + L** to enable click-through. In windowed mode, pin your player with **Alt + P** before rewinding.
+
+无需 Python 或管理员权限。文件未签名，可对照 SHA256SUMS.txt 核对。The standalone file is unsigned. See the README for verification and controls.
