@@ -1,4 +1,4 @@
-"""Platform-independent overlay geometry, reveal state and rewind policy."""
+"""Platform-independent overlay geometry and reveal state."""
 
 from __future__ import annotations
 
@@ -97,51 +97,3 @@ class Overlay:
         self.locked = not self.locked
         self.held.clear()
 
-
-@dataclass(frozen=True)
-class Focus:
-    hwnd: int
-    pid: int
-    child: int
-    fullscreen: bool
-
-    @property
-    def window(self) -> tuple[int, int]:
-        return self.hwnd, self.pid
-
-
-@dataclass
-class Rewind:
-    """Queue one Left press until physical modifiers are up. Never steal focus."""
-    pinned: tuple[int, int] | None = None
-    pending: Focus | None = None
-    deadline: float = 0.0
-
-    def pin(self, target: Focus) -> None:
-        self.cancel()
-        self.pinned = None if self.pinned == target.window else target.window
-
-    def cancel(self) -> None:
-        self.pending = None
-
-    def start(self, target: Focus | None, now: float) -> bool:
-        self.cancel()
-        if target is None:
-            return False
-        if self.pinned is None:
-            if not target.fullscreen:
-                return False
-        elif self.pinned != target.window:
-            return False
-        self.pending = target
-        self.deadline = now + 1.5
-        return True
-
-    def ready(self, target: Focus | None, now: float, modifiers_down: bool) -> bool:
-        if self.pending is None or now >= self.deadline or target != self.pending:
-            self.cancel()
-            return False
-        if modifiers_down:
-            return False
-        self.cancel()
-        return True

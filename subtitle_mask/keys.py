@@ -18,8 +18,8 @@ KEYS.update({
 })
 NAMES = {value: name for name, value in KEYS.items()}
 DEFAULTS = {
-    "rewind": "alt+z", "toggle_peek": "alt+x",
-    "toggle_visible": "alt+h", "toggle_lock": "alt+l", "pin": "alt+p",
+    "toggle_peek": "alt+x",
+    "toggle_visible": "alt+h", "toggle_lock": "alt+l",
     "toggle_bar_1": "alt+1", "toggle_bar_2": "alt+2",
     "quit": "ctrl+shift+q",
 }

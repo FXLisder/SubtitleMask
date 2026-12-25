@@ -2,14 +2,12 @@
 
 import ctypes as c
 import logging
-import os
-import time
 from ctypes import wintypes as w
 
 from . import __version__, win32 as api
 from .config import Config, data_dir
 from .keys import BAR_ACTIONS, DEFAULTS, KEEP_HIDDEN, Registry, Shortcut, validate
-from .model import Overlay, Rewind, default_bars
+from .model import Overlay, default_bars
 from .strings import label
 from .win32 import check, user
 
@@ -28,7 +26,6 @@ class App:
         self.cfg = (Config.defaults(self.screens, lang) if smoke
                     else Config.load(self.path, self.screens, lang))
         self.state = Overlay()
-        self.rewind = Rewind()
         self.registry = Registry(self.register, lambda n: user.UnregisterHotKey(self.main, n))
         self.main = self.dialog = self.font = self.drag = None
         self.failed = False
@@ -147,14 +144,6 @@ class App:
                     if self.state.is_visible(i):
                         user.SetWindowPos(bar, api.TOPMOST, 0, 0, 0, 0, api.NO_ACTIVATE | api.NO_MOVE_SIZE)
             return
-        if timer == 2:
-            down = api.modifiers_down()
-            target = api.foreground(self.screens, os.getpid())
-            if self.rewind.ready(target, time.monotonic(), down):
-                if not api.send_left():
-                    self.notify(self.t("input_failed"))
-            if self.rewind.pending is None:
-                user.KillTimer(self.main, 2)
 
     def action(self, name):
         if name == "quit":
@@ -167,12 +156,10 @@ class App:
         elif name == "reset":
             self.cfg.bars = default_bars(self.screens[0])
             self.state = Overlay()
-            self.rewind.cancel()
             self.render(True)
             self.sync()
             self.save()
         elif name in ("toggle_visible", "toggle_lock") or name in BAR_ACTIONS:
-            self.rewind.cancel()
             self.drag = None
             if user.GetCapture() in self.bars:
                 user.ReleaseCapture()
@@ -188,19 +175,6 @@ class App:
         elif name == "toggle_peek":
             self.state.manual = not self.state.manual
             self.render()
-        elif name == "unpin":
-            self.rewind = Rewind()
-            self.notify(self.t("released"))
-        elif name in ("pin", "rewind"):
-            target = api.foreground(self.screens, os.getpid())
-            shortcut = str(self.cfg.hotkeys["pin"]).upper()
-            if name == "pin" and target:
-                self.rewind.pin(target)
-                self.notify(self.t("pinned" if self.rewind.pinned else "released", shortcut))
-            elif name != "pin" and self.rewind.start(target, time.monotonic()):
-                check(user.SetTimer(self.main, 2, 16, None))
-            else:
-                self.notify(self.t("target", shortcut))
 
     def menu(self):
         if self.dialog:
@@ -209,8 +183,6 @@ class App:
         menu = check(user.CreatePopupMenu())
         items = ["toggle_visible", "toggle_bar_1", "toggle_bar_2",
                  "toggle_lock", "reset", None]
-        if self.rewind.pinned:
-            items.append("unpin")
         items += ["preferences", "language", None, "quit"]
         try:
             for n, key in enumerate(items, 1):
@@ -233,7 +205,6 @@ class App:
             self.action(items[choice - 1])
 
     def settings(self):
-        self.rewind.cancel()
         self.registry.sync({})
         m = self.screens[0]
         button_y = 67 + len(DEFAULTS) * 39

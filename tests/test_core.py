@@ -5,11 +5,10 @@ from unittest.mock import patch
 
 from subtitle_mask.config import Config
 from subtitle_mask.keys import DEFAULTS, KEYS, KEEP_HIDDEN, Registry, Shortcut, validate
-from subtitle_mask.model import Focus, Overlay, Rect, Rewind, default_bars
+from subtitle_mask.model import Overlay, Rect, default_bars
 from subtitle_mask.strings import TEXT
 
 SCREEN = Rect(0, 0, 1920, 1080)
-VIDEO = Focus(1, 11, 22, True)
 
 
 class ModelTests(unittest.TestCase):
@@ -68,29 +67,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(str(keys["toggle_bar_1"]), "alt+1")
         self.assertEqual(str(keys["toggle_bar_2"]), "alt+2")
 
-    def test_one_press(self):
-        r = Rewind()
-        self.assertTrue(r.start(VIDEO, 1))
-        self.assertFalse(r.ready(VIDEO, 1.1, True))
-        self.assertTrue(r.ready(VIDEO, 1.2, False))
-        self.assertFalse(r.ready(VIDEO, 1.3, False))
-
-    def test_cancel_on_timeout_or_focus_change(self):
-        for target, now in [(VIDEO, 2), (None, 1), (Focus(1, 11, 23, True), 1)]:
-            r = Rewind()
-            r.start(VIDEO, 0)
-            self.assertFalse(r.ready(target, now, False))
-            self.assertIsNone(r.pending)
-
-    def test_pin(self):
-        r = Rewind()
-        window = Focus(2, 3, 4, False)
-        self.assertFalse(r.start(window, 0))
-        r.pin(window)
-        self.assertTrue(r.start(window, 0))
-        self.assertFalse(r.start(VIDEO, 0))
-        r.pin(window)
-        self.assertIsNone(r.pinned)
 
 
 class KeyTests(unittest.TestCase):
@@ -107,20 +83,20 @@ class KeyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Shortcut.parse(spec)
         with self.assertRaises(ValueError):
-            validate(dict(DEFAULTS, rewind="shift+ctrl+q"))
+            validate(dict(DEFAULTS, toggle_peek="shift+ctrl+q"))
         self.assertTrue(set(DEFAULTS) <= TEXT.keys())
 
     def test_partial_startup_and_strict_rollback(self):
         live = set()
 
         def register(n, key):
-            if key == Shortcut.parse("alt+z"):
+            if key == Shortcut.parse("alt+x"):
                 return False
             live.add(n)
             return True
 
         reg = Registry(register, live.remove)
-        self.assertEqual(reg.sync(validate(DEFAULTS)), ["rewind"])
+        self.assertEqual(reg.sync(validate(DEFAULTS)), ["toggle_peek"])
         self.assertEqual(len(live), len(DEFAULTS) - 1)
         old = live.copy()
         reg.sync(validate(dict(DEFAULTS, quit="ctrl+alt+q")), strict=True)
@@ -151,22 +127,26 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg, Config.defaults([SCREEN], "zh"))
 
     def test_migrate_existing_custom_binding(self):
-        cfg = Config.decode({"hotkeys": {"rewind": "alt+1", "quit": "ctrl+alt+2",
+        cfg = Config.decode({"hotkeys": {"toggle_lock": "alt+1", "quit": "ctrl+alt+2",
                                         "toggle_peek": "alt+2"}}, [SCREEN], "en")
-        self.assertEqual(str(cfg.hotkeys["rewind"]), "alt+1")
+        self.assertEqual(str(cfg.hotkeys["toggle_lock"]), "alt+1")
         self.assertEqual(str(cfg.hotkeys["toggle_peek"]), "alt+2")
         self.assertEqual(str(cfg.hotkeys["quit"]), "ctrl+alt+2")
         self.assertEqual(str(cfg.hotkeys["toggle_bar_1"]), "ctrl+alt+1")
         self.assertEqual(str(cfg.hotkeys["toggle_bar_2"]), "ctrl+shift+2")
 
     def test_removed_shortcut_ignored_when_loading_legacy_config(self):
-        cfg = Config.decode({"hotkeys": {"rewind_and_peek": "alt+c", "rewind": "ctrl+alt+z"}},
+        cfg = Config.decode({"hotkeys": {"rewind_and_peek": "alt+c", "rewind": "alt+z", "pin": "alt+p", "toggle_lock": "ctrl+alt+l"}},
                             [SCREEN], "en")
         self.assertNotIn("rewind_and_peek", cfg.hotkeys)
         self.assertNotIn(Shortcut.parse("alt+c"), cfg.hotkeys.values())
-        self.assertEqual(str(cfg.hotkeys["rewind"]), "ctrl+alt+z")
+        self.assertNotIn("rewind", cfg.hotkeys)
+        self.assertNotIn("pin", cfg.hotkeys)
+        self.assertNotIn(Shortcut.parse("alt+z"), cfg.hotkeys.values())
+        self.assertNotIn(Shortcut.parse("alt+p"), cfg.hotkeys.values())
+        self.assertEqual(str(cfg.hotkeys["toggle_lock"]), "ctrl+alt+l")
 
     def test_legacy_config(self):
         cfg = Config.decode({"hotkeys": {"quit": "ctrl+alt+q"}}, [SCREEN], "en")
         self.assertEqual(str(cfg.hotkeys["quit"]), "ctrl+alt+q")
-        self.assertEqual(str(cfg.hotkeys["pin"]), "alt+p")
+        self.assertEqual(str(cfg.hotkeys["toggle_visible"]), "alt+h")
