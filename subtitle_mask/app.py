@@ -8,7 +8,7 @@ from ctypes import wintypes as w
 
 from . import __version__, win32 as api
 from .config import Config, data_dir
-from .keys import DEFAULTS, KEEP_HIDDEN, Registry, Shortcut, validate
+from .keys import BAR_ACTIONS, DEFAULTS, KEEP_HIDDEN, Registry, Shortcut, validate
 from .model import Overlay, Rewind, default_bars
 from .strings import label
 from .win32 import check, user
@@ -65,6 +65,24 @@ class App:
             self.action("toggle_lock")
             if not all(user.GetWindowLongPtrW(b, -20) & api.TRANSPARENT for b in self.bars):
                 raise RuntimeError("Click-through style missing")
+            # Use real HWND visibility checks for the individual and global switches.
+            # The smoke run briefly shows non-activating overlays, never sends input.
+            def verify_visible(expected):
+                if tuple(bool(user.IsWindowVisible(b)) for b in self.bars) != expected:
+                    raise RuntimeError("Overlay visibility mismatch")
+            verify_visible((True, True))
+            self.action("toggle_bar_1")
+            verify_visible((False, True))
+            self.action("toggle_visible")
+            verify_visible((False, False))
+            self.action("toggle_visible")
+            verify_visible((False, True))
+            self.action("toggle_bar_2")
+            verify_visible((False, False))
+            self.action("toggle_bar_1")
+            verify_visible((True, False))
+            self.action("toggle_bar_2")
+            verify_visible((True, True))
             return
         check(api.shell.Shell_NotifyIconW(0, c.byref(self.tray)))
         check(user.SetTimer(self.main, 1, 500, None))
@@ -121,14 +139,14 @@ class App:
                 user.SetWindowLongPtrW(bar, -20, style | (api.TRANSPARENT if self.state.locked else 0))
                 self.position(i)
                 user.InvalidateRect(bar, None, True)
-                if not self.smoke:
-                    user.ShowWindow(bar, 4 if self.state.visible else 0)
+                user.ShowWindow(bar, 4 if self.state.is_visible(i) else 0)
 
     def tick(self, timer):
         if timer == 1:
             if self.state.visible and not self.dialog:
-                for bar in self.bars:
-                    user.SetWindowPos(bar, api.TOPMOST, 0, 0, 0, 0, api.NO_ACTIVATE | api.NO_MOVE_SIZE)
+                for i, bar in enumerate(self.bars):
+                    if self.state.is_visible(i):
+                        user.SetWindowPos(bar, api.TOPMOST, 0, 0, 0, 0, api.NO_ACTIVATE | api.NO_MOVE_SIZE)
             return
         if timer == 2:
             down = api.modifiers_down()
@@ -165,13 +183,16 @@ class App:
             self.render(True)
             self.sync()
             self.save()
-        elif name in ("toggle_visible", "toggle_lock"):
+        elif name in ("toggle_visible", "toggle_lock") or name in BAR_ACTIONS:
             self.rewind.cancel()
             self.drag = None
             if user.GetCapture() in self.bars:
                 user.ReleaseCapture()
             if name == "toggle_visible":
                 self.state.toggle_visible()
+                self.sync()
+            elif name in BAR_ACTIONS:
+                self.state.toggle_bar(BAR_ACTIONS[name])
                 self.sync()
             else:
                 self.state.toggle_lock()
@@ -198,7 +219,8 @@ class App:
             user.SetForegroundWindow(self.dialog)
             return
         menu = check(user.CreatePopupMenu())
-        items = ["toggle_visible", "toggle_lock", "reset", None, 1, 3, 5, None]
+        items = ["toggle_visible", "toggle_bar_1", "toggle_bar_2",
+                 "toggle_lock", "reset", None, 1, 3, 5, None]
         if self.rewind.pinned:
             items.append("unpin")
         items += ["preferences", "language", None, "quit"]
@@ -211,7 +233,8 @@ class App:
                 if key in self.cfg.hotkeys:
                     title += "\t" + str(self.cfg.hotkeys[key]).upper()
                 checked = (key == self.cfg.peek_seconds or (key == "toggle_lock" and self.state.locked)
-                           or (key == "toggle_visible" and self.state.visible))
+                           or (key == "toggle_visible" and self.state.visible)
+                           or (key in BAR_ACTIONS and self.state.is_visible(BAR_ACTIONS[key])))
                 user.AppendMenuW(menu, 8 if checked else 0, n, title)
             user.SetForegroundWindow(self.main)
             choice = user.TrackPopupMenu(menu, 0x102, *api.point(), 0, self.main, None)
@@ -225,11 +248,13 @@ class App:
         self.rewind.cancel()
         self.registry.sync({})
         m = self.screens[0]
-        scale = min(user.GetDpiForSystem() / 96, m.w / 564, m.h / 442)
+        button_y = 67 + len(DEFAULTS) * 39
+        height = button_y + 90
+        scale = min(user.GetDpiForSystem() / 96, m.w / 564, m.h / (height + 18))
         def px(n):
             return round(n * scale)
         self.dialog = self.window(8, TITLE + " · " + self.t("preferences"), 0x00C80000,
-                                  (m.w - px(550)) // 2, (m.h - px(430)) // 2, px(550), px(430))
+                                  (m.w - px(550)) // 2, (m.h - px(height)) // 2, px(550), px(height))
         face = "Microsoft YaHei UI" if self.cfg.language == "zh" else "Segoe UI"
         self.font = check(api.gdi.CreateFontW(-px(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, face))
 
@@ -247,9 +272,9 @@ class App:
             widget("STATIC", self.t(name), 20, y + 3, 262, 26)
             self.controls[name] = widget("msctls_hotkey32", "", 290, y, 220, 28, 100 + i)
         self.fill_keys(self.cfg.hotkeys)
-        widget("BUTTON", self.t("defaults"), 20, 340, 120, 32, 3)
-        widget("BUTTON", self.t("cancel"), 290, 340, 100, 32, 2)
-        widget("BUTTON", self.t("save"), 400, 340, 110, 32, 1)
+        widget("BUTTON", self.t("defaults"), 20, button_y, 120, 32, 3)
+        widget("BUTTON", self.t("cancel"), 290, button_y, 100, 32, 2)
+        widget("BUTTON", self.t("save"), 400, button_y, 110, 32, 1)
         if not self.smoke:
             user.ShowWindow(self.dialog, 5)
             user.SetForegroundWindow(self.dialog)

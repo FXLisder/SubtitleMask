@@ -9,7 +9,7 @@ Practice listening before reading. Cover two subtitle lines independently, even 
 ## Start in a minute
 
 1. Download **SubtitleMask.exe** on Windows 10 version 1703 or later or Windows 11, x64. Double-click it. No installer, Python or elevated privileges required.
-2. Drag the black bars over your subtitles. Resize from the lower right. Stack both bars for a single line.
+2. Drag the black bars over your subtitles. Resize from the lower right. Press **Alt + 1** or **Alt + 2** to hide the corresponding bar without moving it.
 3. Hold the right mouse button on an unlocked bar to peek. **Alt + L** locks the bars and lets clicks reach the player.
 4. Focus a full-screen video and press **Alt + C**. For a windowed player, press **Alt + P** first.
 
@@ -20,7 +20,9 @@ Click the tray icon to change shortcuts, choose a reveal time (1, 3 or 5 seconds
 | Alt + Z | Send one Left key to rewind by the player's own interval |
 | Alt + C | Rewind and reveal both lines for 3 seconds by default |
 | Alt + X | Toggle persistent reveal |
-| Alt + H | Hide or show both bars. Hiding pauses replay, reveal and pin shortcuts |
+| Alt + 1 | Hide or show bar 1 (initially upper) |
+| Alt + 2 | Hide or show bar 2 (initially lower) |
+| Alt + H | Hide all or restore the previous visible bars. When all are hidden, replay, reveal and pin shortcuts pause |
 | Alt + L | Toggle lock and click-through |
 | Alt + P | Pin the foreground window, press again to unpin or pin a different window |
 | Ctrl + Shift + Q | Save and exit |

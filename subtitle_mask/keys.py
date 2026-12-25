@@ -20,9 +20,11 @@ NAMES = {value: name for name, value in KEYS.items()}
 DEFAULTS = {
     "rewind": "alt+z", "rewind_and_peek": "alt+c", "toggle_peek": "alt+x",
     "toggle_visible": "alt+h", "toggle_lock": "alt+l", "pin": "alt+p",
+    "toggle_bar_1": "alt+1", "toggle_bar_2": "alt+2",
     "quit": "ctrl+shift+q",
 }
-KEEP_HIDDEN = {"toggle_visible", "toggle_lock", "quit"}
+BAR_ACTIONS = {"toggle_bar_1": 0, "toggle_bar_2": 1}
+KEEP_HIDDEN = {"toggle_visible", "toggle_lock", "quit"} | BAR_ACTIONS.keys()
 
 
 @dataclass(frozen=True)

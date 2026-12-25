@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from subtitle_mask.config import Config
-from subtitle_mask.keys import DEFAULTS, KEYS, Registry, Shortcut, validate
+from subtitle_mask.keys import DEFAULTS, KEYS, KEEP_HIDDEN, Registry, Shortcut, validate
 from subtitle_mask.model import Focus, Overlay, Rect, Rewind, default_bars
 from subtitle_mask.strings import TEXT
 
@@ -43,6 +43,34 @@ class ModelTests(unittest.TestCase):
         s.toggle_visible()
         s.toggle_visible()
         self.assertFalse(s.is_clear(0, 16))
+
+    def test_independent_visibility_and_peek(self):
+        s = Overlay()
+        s.held.add(0)
+        s.toggle_bar(0)
+        self.assertEqual(s.enabled, {1})
+        self.assertFalse(s.held)
+        s.reveal(5, 3)
+        self.assertFalse(s.is_clear(0, 6))
+        self.assertTrue(s.is_clear(1, 6))
+        s.toggle_visible()
+        self.assertFalse(s.visible)
+        s.toggle_visible()
+        self.assertEqual(s.enabled, {1})
+        self.assertFalse(s.is_clear(1, 6))
+        s.toggle_bar(1)
+        self.assertFalse(s.visible)
+        s.toggle_bar(0)
+        self.assertEqual(s.enabled, {0})
+        s.toggle_bar(0)
+        s.toggle_visible()
+        self.assertEqual(s.enabled, {0, 1})
+
+    def test_independent_shortcuts_available_when_all_hidden(self):
+        self.assertTrue({"toggle_bar_1", "toggle_bar_2"} <= KEEP_HIDDEN)
+        keys = validate(DEFAULTS)
+        self.assertEqual(str(keys["toggle_bar_1"]), "alt+1")
+        self.assertEqual(str(keys["toggle_bar_2"]), "alt+2")
 
     def test_one_press(self):
         r = Rewind()
@@ -97,7 +125,7 @@ class KeyTests(unittest.TestCase):
 
         reg = Registry(register, live.remove)
         self.assertEqual(reg.sync(validate(DEFAULTS)), ["rewind"])
-        self.assertEqual(len(live), 6)
+        self.assertEqual(len(live), len(DEFAULTS) - 1)
         old = live.copy()
         reg.sync(validate(dict(DEFAULTS, quit="ctrl+alt+q")), strict=True)
         self.assertEqual(live, old)
@@ -125,6 +153,15 @@ class ConfigTests(unittest.TestCase):
         cfg = Config.decode({"bars": [{}, None], "hotkeys": {"quit": "alt+x"},
                              "normal_alpha": float("nan"), "peek_seconds": True}, [SCREEN], "zh")
         self.assertEqual(cfg, Config.defaults([SCREEN], "zh"))
+
+    def test_migrate_existing_custom_binding(self):
+        cfg = Config.decode({"hotkeys": {"rewind": "alt+1", "quit": "ctrl+alt+2",
+                                        "toggle_peek": "alt+2"}}, [SCREEN], "en")
+        self.assertEqual(str(cfg.hotkeys["rewind"]), "alt+1")
+        self.assertEqual(str(cfg.hotkeys["toggle_peek"]), "alt+2")
+        self.assertEqual(str(cfg.hotkeys["quit"]), "ctrl+alt+2")
+        self.assertEqual(str(cfg.hotkeys["toggle_bar_1"]), "ctrl+alt+1")
+        self.assertEqual(str(cfg.hotkeys["toggle_bar_2"]), "ctrl+shift+2")
 
     def test_legacy_config(self):
         cfg = Config.decode({"hotkeys": {"quit": "ctrl+alt+q"}}, [SCREEN], "en")

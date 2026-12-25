@@ -57,20 +57,44 @@ def default_bars(screen: Rect) -> list[Rect]:
 
 @dataclass
 class Overlay:
-    visible: bool = True
+    enabled: set[int] = field(default_factory=lambda: {0, 1})
+    restore: set[int] = field(default_factory=lambda: {0, 1})
     locked: bool = False
     manual: bool = False
     held: set[int] = field(default_factory=set)
     until: float = 0.0
 
+    @property
+    def visible(self) -> bool:
+        return bool(self.enabled)
+
+    def is_visible(self, index: int) -> bool:
+        return index in self.enabled
+
+    def toggle_bar(self, index: int) -> None:
+        if index in self.enabled:
+            self.enabled.remove(index)
+        else:
+            self.enabled.add(index)
+        self.held.discard(index)
+        self.restore = {0, 1}
+        if not self.visible:
+            self.manual = False
+            self.held.clear()
+            self.until = 0.0
+
     def reveal(self, now: float, seconds: int) -> None:
         self.until = now + seconds
 
     def is_clear(self, index: int, now: float) -> bool:
-        return self.visible and (self.manual or index in self.held or now < self.until)
+        return self.is_visible(index) and (self.manual or index in self.held or now < self.until)
 
     def toggle_visible(self) -> None:
-        self.visible = not self.visible
+        if self.visible:
+            self.restore = self.enabled.copy()
+            self.enabled.clear()
+        else:
+            self.enabled = self.restore.copy()
         self.manual = False
         self.held.clear()
         self.until = 0.0

@@ -10,7 +10,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .keys import DEFAULTS, Shortcut, validate
+from .keys import BAR_ACTIONS, DEFAULTS, Shortcut, validate
 from .model import Rect, default_bars
 
 
@@ -48,9 +48,22 @@ class Config:
                     result.bars[i] = Rect(*values).fit(screens)
         keys = raw.get("hotkeys", {})
         if isinstance(keys, dict):
-            # An older config may omit the pin action. Ignore unknown actions.
+            # Merge new actions into older configs without displacing existing shortcuts.
             merged = {key: keys.get(key, default) for key, default in DEFAULTS.items()}
             try:
+                used = {Shortcut.parse(merged[k]) for k in DEFAULTS
+                        if k not in BAR_ACTIONS or k in keys}
+                for action, index in BAR_ACTIONS.items():
+                    if action not in keys:
+                        number = index + 1
+                        for candidate in (f"alt+{number}", f"ctrl+alt+{number}",
+                                          f"ctrl+shift+{number}",
+                                          *(f"ctrl+alt+f{i}" for i in range(1, 12))):
+                            parsed = Shortcut.parse(candidate)
+                            if parsed not in used:
+                                merged[action] = candidate
+                                used.add(parsed)
+                                break
                 result.hotkeys = validate(merged)
             except ValueError:
                 logging.warning("Invalid shortcut configuration. Restored defaults.")
