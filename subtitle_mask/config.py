@@ -25,7 +25,6 @@ class Config:
     hotkeys: dict[str, Shortcut]
     language: str
     normal_alpha: float = 1.0
-    peek_seconds: int = 3
 
     @classmethod
     def defaults(cls, screens: list[Rect], language: str) -> Config:
@@ -70,9 +69,6 @@ class Config:
         alpha = raw.get("normal_alpha")
         if type(alpha) in (float, int) and 0.2 <= alpha <= 1.0 and math.isfinite(alpha):
             result.normal_alpha = float(alpha)
-        seconds = raw.get("peek_seconds")
-        if type(seconds) is int and 1 <= seconds <= 30:
-            result.peek_seconds = seconds
         return result
 
     @classmethod
@@ -93,7 +89,6 @@ class Config:
             "hotkeys": {key: str(value) for key, value in self.hotkeys.items()},
             "language": self.language,
             "normal_alpha": self.normal_alpha,
-            "peek_seconds": self.peek_seconds,
         }
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(

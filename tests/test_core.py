@@ -27,22 +27,18 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(r.fit([SCREEN, left]).bottom, 720)
         self.assertEqual(r.fit([SCREEN]).x, 0)
 
-    def test_hold_manual_timer(self):
+    def test_hold_manual(self):
         s = Overlay()
         s.held.add(0)
-        self.assertTrue(s.is_clear(0, 9))
-        self.assertFalse(s.is_clear(1, 9))
-        s.reveal(10, 3)
-        s.reveal(12, 3)
-        self.assertTrue(s.is_clear(1, 14))
-        self.assertFalse(s.is_clear(1, 15))
+        self.assertTrue(s.is_clear(0))
+        self.assertFalse(s.is_clear(1))
         s.manual = True
         s.toggle_lock()
         self.assertFalse(s.held)
-        self.assertTrue(s.is_clear(0, 16))
+        self.assertTrue(s.is_clear(0))
         s.toggle_visible()
         s.toggle_visible()
-        self.assertFalse(s.is_clear(0, 16))
+        self.assertFalse(s.is_clear(0))
 
     def test_independent_visibility_and_peek(self):
         s = Overlay()
@@ -50,14 +46,14 @@ class ModelTests(unittest.TestCase):
         s.toggle_bar(0)
         self.assertEqual(s.enabled, {1})
         self.assertFalse(s.held)
-        s.reveal(5, 3)
-        self.assertFalse(s.is_clear(0, 6))
-        self.assertTrue(s.is_clear(1, 6))
+        s.manual = True
+        self.assertFalse(s.is_clear(0))
+        self.assertTrue(s.is_clear(1))
         s.toggle_visible()
         self.assertFalse(s.visible)
         s.toggle_visible()
         self.assertEqual(s.enabled, {1})
-        self.assertFalse(s.is_clear(1, 6))
+        self.assertFalse(s.is_clear(1))
         s.toggle_bar(1)
         self.assertFalse(s.visible)
         s.toggle_bar(0)
@@ -74,7 +70,7 @@ class ModelTests(unittest.TestCase):
 
     def test_one_press(self):
         r = Rewind()
-        self.assertTrue(r.start(VIDEO, 1, True))
+        self.assertTrue(r.start(VIDEO, 1))
         self.assertFalse(r.ready(VIDEO, 1.1, True))
         self.assertTrue(r.ready(VIDEO, 1.2, False))
         self.assertFalse(r.ready(VIDEO, 1.3, False))
@@ -82,17 +78,17 @@ class ModelTests(unittest.TestCase):
     def test_cancel_on_timeout_or_focus_change(self):
         for target, now in [(VIDEO, 2), (None, 1), (Focus(1, 11, 23, True), 1)]:
             r = Rewind()
-            r.start(VIDEO, 0, False)
+            r.start(VIDEO, 0)
             self.assertFalse(r.ready(target, now, False))
             self.assertIsNone(r.pending)
 
     def test_pin(self):
         r = Rewind()
         window = Focus(2, 3, 4, False)
-        self.assertFalse(r.start(window, 0, False))
+        self.assertFalse(r.start(window, 0))
         r.pin(window)
-        self.assertTrue(r.start(window, 0, False))
-        self.assertFalse(r.start(VIDEO, 0, False))
+        self.assertTrue(r.start(window, 0))
+        self.assertFalse(r.start(VIDEO, 0))
         r.pin(window)
         self.assertIsNone(r.pinned)
 
@@ -162,6 +158,13 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(str(cfg.hotkeys["quit"]), "ctrl+alt+2")
         self.assertEqual(str(cfg.hotkeys["toggle_bar_1"]), "ctrl+alt+1")
         self.assertEqual(str(cfg.hotkeys["toggle_bar_2"]), "ctrl+shift+2")
+
+    def test_removed_shortcut_ignored_when_loading_legacy_config(self):
+        cfg = Config.decode({"hotkeys": {"rewind_and_peek": "alt+c", "rewind": "ctrl+alt+z"}},
+                            [SCREEN], "en")
+        self.assertNotIn("rewind_and_peek", cfg.hotkeys)
+        self.assertNotIn(Shortcut.parse("alt+c"), cfg.hotkeys.values())
+        self.assertEqual(str(cfg.hotkeys["rewind"]), "ctrl+alt+z")
 
     def test_legacy_config(self):
         cfg = Config.decode({"hotkeys": {"quit": "ctrl+alt+q"}}, [SCREEN], "en")

@@ -128,9 +128,8 @@ class App:
         check(user.SetWindowPos(self.bars[i], api.TOPMOST, r.x, r.y, r.w, r.h, api.NO_ACTIVATE))
 
     def render(self, refresh=False):
-        now = time.monotonic()
         for i, bar in enumerate(self.bars):
-            alpha = 14 if self.state.is_clear(i, now) else round(255 * self.cfg.normal_alpha)
+            alpha = 14 if self.state.is_clear(i) else round(255 * self.cfg.normal_alpha)
             if self.alpha.get(i) != alpha:
                 check(user.SetLayeredWindowAttributes(bar, 0, alpha, 2))
                 self.alpha[i] = alpha
@@ -154,16 +153,8 @@ class App:
             if self.rewind.ready(target, time.monotonic(), down):
                 if not api.send_left():
                     self.notify(self.t("input_failed"))
-                elif self.rewind.peek:
-                    self.state.reveal(time.monotonic(), self.cfg.peek_seconds)
-                    user.SetTimer(self.main, 3, self.cfg.peek_seconds * 1000, None)
-                    self.render()
             if self.rewind.pending is None:
                 user.KillTimer(self.main, 2)
-        if timer == 3:
-            if time.monotonic() >= self.state.until:
-                user.KillTimer(self.main, 3)
-            self.render()
 
     def action(self, name):
         if name == "quit":
@@ -172,9 +163,6 @@ class App:
             self.settings()
         elif name == "language":
             self.cfg.language = "en" if self.cfg.language == "zh" else "zh"
-            self.save()
-        elif isinstance(name, int):
-            self.cfg.peek_seconds = name
             self.save()
         elif name == "reset":
             self.cfg.bars = default_bars(self.screens[0])
@@ -203,13 +191,13 @@ class App:
         elif name == "unpin":
             self.rewind = Rewind()
             self.notify(self.t("released"))
-        elif name in ("pin", "rewind", "rewind_and_peek"):
+        elif name in ("pin", "rewind"):
             target = api.foreground(self.screens, os.getpid())
             shortcut = str(self.cfg.hotkeys["pin"]).upper()
             if name == "pin" and target:
                 self.rewind.pin(target)
                 self.notify(self.t("pinned" if self.rewind.pinned else "released", shortcut))
-            elif name != "pin" and self.rewind.start(target, time.monotonic(), name == "rewind_and_peek"):
+            elif name != "pin" and self.rewind.start(target, time.monotonic()):
                 check(user.SetTimer(self.main, 2, 16, None))
             else:
                 self.notify(self.t("target", shortcut))
@@ -220,7 +208,7 @@ class App:
             return
         menu = check(user.CreatePopupMenu())
         items = ["toggle_visible", "toggle_bar_1", "toggle_bar_2",
-                 "toggle_lock", "reset", None, 1, 3, 5, None]
+                 "toggle_lock", "reset", None]
         if self.rewind.pinned:
             items.append("unpin")
         items += ["preferences", "language", None, "quit"]
@@ -229,10 +217,10 @@ class App:
                 if key is None:
                     user.AppendMenuW(menu, 0x800, 0, None)
                     continue
-                title = self.t("duration", key) if isinstance(key, int) else self.t(key)
+                title = self.t(key)
                 if key in self.cfg.hotkeys:
                     title += "\t" + str(self.cfg.hotkeys[key]).upper()
-                checked = (key == self.cfg.peek_seconds or (key == "toggle_lock" and self.state.locked)
+                checked = ((key == "toggle_lock" and self.state.locked)
                            or (key == "toggle_visible" and self.state.visible)
                            or (key in BAR_ACTIONS and self.state.is_visible(BAR_ACTIONS[key])))
                 user.AppendMenuW(menu, 8 if checked else 0, n, title)

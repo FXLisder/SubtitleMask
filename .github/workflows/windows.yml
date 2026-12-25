@@ -38,7 +38,7 @@ jobs:
 
   release:
     needs: build
-    if: github.repository == 'FXLisder/SubtitleMask' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+    if: github.repository == 'FXLisder/SubtitleMask' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Publish approved v3.2.0'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

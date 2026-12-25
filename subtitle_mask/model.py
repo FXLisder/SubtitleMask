@@ -62,7 +62,6 @@ class Overlay:
     locked: bool = False
     manual: bool = False
     held: set[int] = field(default_factory=set)
-    until: float = 0.0
 
     @property
     def visible(self) -> bool:
@@ -81,13 +80,9 @@ class Overlay:
         if not self.visible:
             self.manual = False
             self.held.clear()
-            self.until = 0.0
 
-    def reveal(self, now: float, seconds: int) -> None:
-        self.until = now + seconds
-
-    def is_clear(self, index: int, now: float) -> bool:
-        return self.is_visible(index) and (self.manual or index in self.held or now < self.until)
+    def is_clear(self, index: int) -> bool:
+        return self.is_visible(index) and (self.manual or index in self.held)
 
     def toggle_visible(self) -> None:
         if self.visible:
@@ -97,7 +92,6 @@ class Overlay:
             self.enabled = self.restore.copy()
         self.manual = False
         self.held.clear()
-        self.until = 0.0
 
     def toggle_lock(self) -> None:
         self.locked = not self.locked
@@ -122,7 +116,6 @@ class Rewind:
     pinned: tuple[int, int] | None = None
     pending: Focus | None = None
     deadline: float = 0.0
-    peek: bool = False
 
     def pin(self, target: Focus) -> None:
         self.cancel()
@@ -131,7 +124,7 @@ class Rewind:
     def cancel(self) -> None:
         self.pending = None
 
-    def start(self, target: Focus | None, now: float, peek: bool) -> bool:
+    def start(self, target: Focus | None, now: float) -> bool:
         self.cancel()
         if target is None:
             return False
@@ -142,7 +135,6 @@ class Rewind:
             return False
         self.pending = target
         self.deadline = now + 1.5
-        self.peek = peek
         return True
 
     def ready(self, target: Focus | None, now: float, modifiers_down: bool) -> bool:

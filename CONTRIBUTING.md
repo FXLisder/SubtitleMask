@@ -8,7 +8,7 @@ Windows contributors should run `python -m subtitle_mask --self-test` and **buil
 
 - Start twice and check that only one tray icon remains.
 - Move and resize both bars independently. Switch monitors at different scaling factors, disconnect the second display and restart.
-- Test hold-to-reveal, timed reveal, lock, individual visibility, hide all, restoration and reset. Check clicks reach a paused player when locked.
+- Test hold-to-reveal, persistent reveal, lock, individual visibility, hide all, restoration and reset. Check clicks reach a paused player when locked.
 - Try full-screen and pinned playback. Switch focus while holding Alt. Confirm that the other window receives no Left key.
 - Try an unavailable shortcut and a duplicate. Cancel, then save a different combination and relaunch.
 - Check both interface languages and exit via the tray.

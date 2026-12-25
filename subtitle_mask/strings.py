@@ -2,7 +2,6 @@
 
 TEXT = {
     "rewind": ("回退重听", "Rewind"),
-    "rewind_and_peek": ("回退并短暂显示字幕", "Rewind and reveal"),
     "toggle_peek": ("切换双条遮挡", "Reveal or cover both"),
     "toggle_visible": ("全部隐藏或恢复", "Hide all or restore"),
     "toggle_bar_1": ("显示或隐藏遮挡条 1", "Show or hide bar 1"),
@@ -14,7 +13,6 @@ TEXT = {
     "unpin": ("解除窗口绑定", "Clear pinned window"),
     "preferences": ("快捷键设置", "Keyboard shortcuts"),
     "language": ("English", "简体中文"),
-    "duration": ("显示字幕 {0} 秒", "Reveal for {0} s"),
     "tip": ("点击输入框后按组合键。使用 Ctrl 或 Alt，也可单独使用 F1 至 F11。",
             "Click a field and press a shortcut. Use Ctrl or Alt, or F1 to F11 alone."),
     "save": ("保存", "Save"),
