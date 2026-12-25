@@ -23,4 +23,4 @@ Windows contributors should run `python -m subtitle_mask --self-test` and **buil
 
 ## Maintainer releases
 
-Update the version in subtitle_mask/__init__.py, CHANGELOG.md and docs/release.md. A main-branch commit starting with `Release v` or a manual Windows workflow run on main publishes the tested artifact in the upstream repository. Existing releases are never replaced. Ordinary pushes and pull requests only build and test.
+Update the version in subtitle_mask/__init__.py, CHANGELOG.md and docs/release.md. Run the Windows workflow manually on main with **publish** checked only after the maintainer approves a tested release. Existing releases are never replaced. Ordinary pushes and pull requests only build and test.
